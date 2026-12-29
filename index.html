@@ -1817,8 +1817,9 @@
             b = Math.min(255, b * 0.45 + 21 * 0.55);
         } else if (activeMode === 'pick_free_tent' && currentUser?.capitalKey) {
             const isAdj = (neighborMap.get(currentUser.capitalKey) || []).includes(tile.key);
-            const hasB = (currentUser.buildings || []).some(bl => bl.hexKey === tile.key);
-            if (isAdj && tile.isLand && !hasB && !hasActiveResourceNode(tile.key)) {
+            const hasB = Boolean(getAnyBuildingOnHex(tile.key));
+            const ownOk = !owner || owner.id === currentUser.id;
+            if (isAdj && tile.isLand && ownOk && !hasB && !hasActiveResourceNode(tile.key)) {
                 r = r * 0.45 + 52 * 0.55;
                 g = g * 0.45 + 211 * 0.55;
                 b = b * 0.45 + 153 * 0.55;
@@ -3244,6 +3245,9 @@
 
     function enterGame(user) {
         currentUser = normalizeUser(user);
+        const cacheIdx = allUsersCache.findIndex(u => u && u.id === currentUser.id);
+        if (cacheIdx >= 0) allUsersCache[cacheIdx] = currentUser;
+        else allUsersCache.push(currentUser);
         document.getElementById('authOverlay').classList.add('hidden');
         document.getElementById('hudTop').classList.remove('hidden');
         document.getElementById('testBar').classList.remove('hidden');
@@ -3443,6 +3447,21 @@
 
     function countUserBuildings(user, type) {
         return (user?.buildings || []).filter(b => b.type === type).length;
+    }
+
+    function getAnyBuildingOnHex(hexKey) {
+        if (!hexKey) return null;
+        if (currentUser && Array.isArray(currentUser.buildings)) {
+            const ownB = currentUser.buildings.find(b => b && b.hexKey === hexKey);
+            if (ownB) return { owner: currentUser, building: ownB };
+        }
+        for (let i = 0; i < allUsersCache.length; i++) {
+            const u = allUsersCache[i];
+            if (!u || !Array.isArray(u.buildings)) continue;
+            const b = u.buildings.find(x => x && x.hexKey === hexKey);
+            if (b) return { owner: u, building: b };
+        }
+        return null;
     }
 
     function hasActiveResourceNode(hexKey) {
@@ -4533,10 +4552,8 @@
                 // 영토 빼앗기
                 defUser.territories = (defUser.territories || []).filter(k => k !== battle.hexKey);
                 if (!atkUser.territories.includes(battle.hexKey)) atkUser.territories.push(battle.hexKey);
-                // 건물 철거
-                if (battle.buildingType) {
-                    defUser.buildings = (defUser.buildings || []).filter(b => b.hexKey !== battle.hexKey);
-                }
+                // 건물 철거 (전투 중 잔존 건물 포함 완전 제거)
+                defUser.buildings = (defUser.buildings || []).filter(b => b.hexKey !== battle.hexKey);
                 // 생존 공격군 주둔
                 worldState.garrisons[battle.hexKey] = {
                     ownerId: atkUser.id,
@@ -4604,7 +4621,7 @@
         // 1) 수도 선정 모드
         if (activeMode === 'pick_capital') {
             if (!tile.isLand) return showToast('바다에는 수도를 세울 수 없습니다.', 'warn');
-            if (getTileOwner(hexKey)) return showToast('이미 다른 부족이 점유한 땅입니다.', 'warn');
+            if (getTileOwner(hexKey) || getAnyBuildingOnHex(hexKey)) return showToast('이미 다른 부족이 점유하거나 건물이 있는 땅입니다.', 'warn');
             const adjLand = (neighborMap.get(hexKey) || []).filter(nk => hexMap.get(nk)?.isLand);
             if (adjLand.length < 3) return showToast('주변 6칸 중 육지가 3칸 이상인 땅을 선택하세요.', 'warn');
             if (hasResourceInCapitalZone(hexKey)) return showToast('수도와 주변 6칸 안에 자원 채집지가 있으면 수도를 세울 수 없습니다.', 'warn');
@@ -4618,8 +4635,10 @@
             if (!tile.isLand) return showToast('바다에는 천막을 설치할 수 없습니다! 수도 주변 육지 칸을 클릭하세요.', 'warn');
             const isAdj = (neighborMap.get(currentUser.capitalKey) || []).includes(hexKey);
             if (!isAdj) return showToast('수도 바로 옆 인접 육지 칸을 선택하세요.', 'warn');
+            const existingOwner = getTileOwner(hexKey);
+            if (existingOwner && existingOwner.id !== currentUser.id) return showToast('이미 다른 부족의 영토입니다.', 'warn');
             if (hasActiveResourceNode(hexKey)) return showToast('자원 채집지 위에는 천막을 설치할 수 없습니다! 다른 육지 칸을 선택하세요.', 'warn');
-            if ((currentUser.buildings || []).some(b => b.hexKey === hexKey)) return showToast('이미 건물이 있는 칸입니다.', 'warn');
+            if (getAnyBuildingOnHex(hexKey)) return showToast('이미 건물이 있는 칸입니다.', 'warn');
             pendingPickKey = hexKey;
             setActionBar('이 위치에 무료 부족민 천막을 설치할까요? (20세 부부 1쌍 생성)', '설치 확정', () => confirmFreeTent(hexKey));
             return;
@@ -4689,9 +4708,13 @@
         }
 
         if (owner && owner.id === currentUser.id) {
-            const bld = (currentUser.buildings || []).find(b => b.hexKey === hexKey);
-            if (bld) {
-                openBuildingModal(bld);
+            const existingBld = getAnyBuildingOnHex(hexKey);
+            if (existingBld) {
+                if (existingBld.owner.id === currentUser.id) {
+                    openBuildingModal(existingBld.building);
+                } else {
+                    showToast('이미 건물이 있는 칸입니다.', 'warn');
+                }
                 return;
             }
             const gar = worldState.garrisons[hexKey];
@@ -4717,6 +4740,10 @@
 
     function confirmCapital(hexKey) {
         if (!currentUser || !hexMap.get(hexKey)?.isLand) return;
+        if (currentUser.capitalKey) return showToast('이미 수도가 건설되어 있습니다.', 'warn');
+        if (getTileOwner(hexKey) || getAnyBuildingOnHex(hexKey)) {
+            return showToast('이미 점유되었거나 건물이 있는 칸입니다.', 'warn');
+        }
         if (hasResourceInCapitalZone(hexKey)) {
             showGuideBanner('수도 위치를 선택하세요', '수도 포함 주변 6칸에 자원 채집지가 없고, 육지가 3칸 이상인 땅을 클릭하세요.', false);
             return showToast('수도와 주변 6칸 안에 자원 채집지가 있으면 수도를 세울 수 없습니다.', 'warn');
@@ -4749,10 +4776,18 @@
 
     function confirmFreeTent(hexKey) {
         if (!currentUser || !hexMap.get(hexKey)?.isLand) return;
+        if ((currentUser.freeTentsLeft || 0) <= 0) return;
+        if (!(neighborMap.get(currentUser.capitalKey) || []).includes(hexKey)) {
+            return showToast('수도 바로 옆 인접 육지 칸을 선택하세요.', 'warn');
+        }
+        const existingOwner = getTileOwner(hexKey);
+        if (existingOwner && existingOwner.id !== currentUser.id) {
+            return showToast('이미 다른 부족의 영토입니다.', 'warn');
+        }
         if (hasActiveResourceNode(hexKey)) {
             return showToast('자원 채집지 위에는 천막을 설치할 수 없습니다! 다른 육지 칸을 선택하세요.', 'warn');
         }
-        if ((currentUser.buildings || []).some(b => b.hexKey === hexKey)) {
+        if (getAnyBuildingOnHex(hexKey)) {
             return showToast('이미 건물이 있는 칸입니다.', 'warn');
         }
         if (!currentUser.territories.includes(hexKey)) currentUser.territories.push(hexKey);
@@ -4952,6 +4987,12 @@
             openResourceModal(worldState.resourceNodes[hexKey]);
             return;
         }
+        const existingBld = getAnyBuildingOnHex(hexKey);
+        if (existingBld) {
+            if (existingBld.owner.id === currentUser.id) openBuildingModal(existingBld.building);
+            else showToast('이미 건물이 있는 칸입니다.', 'warn');
+            return;
+        }
 
         const armoryCount = countUserBuildings(currentUser, 'armory');
         const portCount = countUserBuildings(currentUser, 'port');
@@ -5001,8 +5042,16 @@
         const sp = BUILDING_SPECS[type];
         if (!sp) return;
         if (!hexMap.get(hexKey)?.isLand) return showToast('육지에만 건물을 지을 수 있습니다.', 'warn');
+        if (!(currentUser.territories || []).includes(hexKey)) return showToast('내 영토에만 건물을 지을 수 있습니다.', 'warn');
+        if (activeBattles.has(hexKey)) return showToast('교전 중인 영토에는 건물을 지을 수 없습니다.', 'warn');
         if (hasActiveResourceNode(hexKey)) return showToast('자원 채집지 위에는 건물을 지을 수 없습니다.', 'warn');
-        if ((currentUser.buildings || []).some(b => b.hexKey === hexKey)) return showToast('이미 건물이 있는 칸입니다.', 'warn');
+        const existingBld = getAnyBuildingOnHex(hexKey);
+        if (existingBld) {
+            showToast('이미 건물이 있는 칸입니다.', 'warn');
+            if (existingBld.owner.id === currentUser.id) openBuildingModal(existingBld.building);
+            else closeDetailModal();
+            return;
+        }
         if (type === 'armory' && countUserBuildings(currentUser, 'armory') >= 1) return showToast('무기고는 전체 영토에 1개만 지을 수 있습니다.', 'warn');
         if (type === 'forge' && countUserBuildings(currentUser, 'armory') < 1) return showToast('대장간을 짓기 전에 무기고를 먼저 건설하세요.', 'warn');
         if (type === 'port' && !hasAdjacentSea(hexKey)) return showToast('항구는 바다와 맞닿은 육지에만 지을 수 있습니다.', 'warn');

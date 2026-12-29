@@ -3238,65 +3238,120 @@
         renderColorPalette();
     }
 
+    let signupInProgress = false;
+
+    function normalizeIdentityKey(text) {
+        return String(text ?? '').trim().toLowerCase();
+    }
+
+    function normalizeTribeKey(text) {
+        return String(text ?? '').trim().replace(/\s+/g, '').toLowerCase();
+    }
+
     async function handleSignupSubmit(e) {
         e.preventDefault();
+        if (signupInProgress) return;
         const id = document.getElementById('signupId').value.trim();
         const pw = document.getElementById('signupPw').value;
         const tribeName = document.getElementById('signupTribe').value.trim();
         if (!/^[a-zA-Z0-9_가-힣]{2,16}$/.test(id)) {
             return showToast('아이디는 영문/숫자/한글 2~16자로 입력하세요.', 'warn');
         }
-        if (allUsersCache.some(u => u.id === id)) {
+        if (tribeName.length < 2 || tribeName.length > 12) {
+            return showToast('부족명은 2~12자로 입력하세요.', 'warn');
+        }
+
+        const idKey = normalizeIdentityKey(id);
+        const tribeKey = normalizeTribeKey(tribeName);
+        const dupIdLocal = allUsersCache.some(u => u && normalizeIdentityKey(u.id) === idKey);
+        const dupTribeLocal = allUsersCache.some(u => u && normalizeTribeKey(u.tribeName) === tribeKey);
+        if (dupIdLocal && dupTribeLocal) {
+            return showToast('이미 존재하는 아이디와 부족명입니다. 회원가입할 수 없습니다.', 'warn');
+        }
+        if (dupIdLocal) {
             return showToast('이미 존재하는 아이디입니다.', 'warn');
         }
-        if (window.FirebaseBridge?.lookupUserAcrossPaths) {
-            const existing = await window.FirebaseBridge.lookupUserAcrossPaths(id);
-            if (existing?.user) {
-                return showToast('클라우드에 이미 존재하는 아이디입니다.', 'warn');
-            }
+        if (dupTribeLocal) {
+            return showToast('이미 존재하는 부족명입니다. 다른 부족명을 입력하세요.', 'warn');
         }
 
-        const nowMs = getSimNowMs();
-        const order = allUsersCache.length + 1;
-        const newUser = normalizeUser({
-            id,
-            pwHash: hashPw(pw),
-            tribeName,
-            color: selectedSignupColor,
-            leaderOrder: order,
-            createdAt: nowMs,
-            capitalKey: null,
-            capitalFallenPending: false,
-            freeTentsLeft: 0,
-            territories: [],
-            buildings: [],
-            armoryWeapons: {},
-            resources: { wood: 0, stone: 0, iron: 0, gold: 0, fish: 0, pearl: 0 },
-            mailbox: [],
-            shieldUntilMs: 0
-        });
-
-        // 회원가입 축하 300 골드 우편 발송
-        addMail(
-            newUser,
-            '회원가입 축하 골드 (300G)',
-            `${tribeName}의 창설을 축하합니다! 아래 버튼을 눌러 300 골드를 수령하고 세계지도를 발전시켜 보세요.`,
-            { gold: WELCOME_GOLD_REWARD }
-        );
-
-        allUsersCache.push(newUser);
-        if (window.FirebaseBridge?.isConnected()) {
-            const res = await window.FirebaseBridge.saveUser(newUser);
-            if (!res?.ok) {
-                allUsersCache = allUsersCache.filter(u => u.id !== newUser.id);
-                return notifyCloudWriteError('회원가입 저장', res);
+        signupInProgress = true;
+        try {
+            if (window.FirebaseBridge?.checkSignupDuplicate) {
+                const dup = await window.FirebaseBridge.checkSignupDuplicate(id, tribeName);
+                if (dup?.duplicateId && dup?.duplicateTribe) {
+                    return showToast('클라우드에 이미 같은 아이디와 부족명이 존재합니다. 회원가입할 수 없습니다.', 'warn');
+                }
+                if (dup?.duplicateId) {
+                    return showToast('클라우드에 이미 존재하는 아이디입니다.', 'warn');
+                }
+                if (dup?.duplicateTribe) {
+                    return showToast('클라우드에 이미 존재하는 부족명입니다. 다른 부족명을 입력하세요.', 'warn');
+                }
+            } else if (window.FirebaseBridge?.lookupUserAcrossPaths) {
+                const existing = await window.FirebaseBridge.lookupUserAcrossPaths(id);
+                if (existing?.user) {
+                    return showToast('클라우드에 이미 존재하는 아이디입니다.', 'warn');
+                }
             }
-        } else {
-            showToast('오프라인 임시 모드로 입장했습니다. 클라우드 저장을 위해 Firebase 연결 상태를 확인하세요.', 'warn');
-        }
 
-        enterGame(newUser);
-        showToast('부족이 창설되었습니다! 우편함에 축하 300G가 도착했습니다.', 'success', 'mail');
+            // 클라우드 중복 조회 중 실시간 스냅샷으로 추가된 계정 재검사
+            const dupIdAfter = allUsersCache.some(u => u && normalizeIdentityKey(u.id) === idKey);
+            const dupTribeAfter = allUsersCache.some(u => u && normalizeTribeKey(u.tribeName) === tribeKey);
+            if (dupIdAfter && dupTribeAfter) {
+                return showToast('이미 존재하는 아이디와 부족명입니다. 회원가입할 수 없습니다.', 'warn');
+            }
+            if (dupIdAfter) {
+                return showToast('이미 존재하는 아이디입니다.', 'warn');
+            }
+            if (dupTribeAfter) {
+                return showToast('이미 존재하는 부족명입니다. 다른 부족명을 입력하세요.', 'warn');
+            }
+
+            const nowMs = getSimNowMs();
+            const order = allUsersCache.length + 1;
+            const newUser = normalizeUser({
+                id,
+                pwHash: hashPw(pw),
+                tribeName,
+                color: selectedSignupColor,
+                leaderOrder: order,
+                createdAt: nowMs,
+                capitalKey: null,
+                capitalFallenPending: false,
+                freeTentsLeft: 0,
+                territories: [],
+                buildings: [],
+                armoryWeapons: {},
+                resources: { wood: 0, stone: 0, iron: 0, gold: 0, fish: 0, pearl: 0 },
+                mailbox: [],
+                shieldUntilMs: 0
+            });
+
+            // 회원가입 축하 300 골드 우편 발송
+            addMail(
+                newUser,
+                '회원가입 축하 골드 (300G)',
+                `${tribeName}의 창설을 축하합니다! 아래 버튼을 눌러 300 골드를 수령하고 세계지도를 발전시켜 보세요.`,
+                { gold: WELCOME_GOLD_REWARD }
+            );
+
+            allUsersCache.push(newUser);
+            if (window.FirebaseBridge?.isConnected()) {
+                const res = await window.FirebaseBridge.saveUser(newUser);
+                if (!res?.ok) {
+                    allUsersCache = allUsersCache.filter(u => u.id !== newUser.id);
+                    return notifyCloudWriteError('회원가입 저장', res);
+                }
+            } else {
+                showToast('오프라인 임시 모드로 입장했습니다. 클라우드 저장을 위해 Firebase 연결 상태를 확인하세요.', 'warn');
+            }
+
+            enterGame(newUser);
+            showToast('부족이 창설되었습니다! 우편함에 축하 300G가 도착했습니다.', 'success', 'mail');
+        } finally {
+            signupInProgress = false;
+        }
     }
 
     async function handleLoginSubmit(e) {
@@ -5163,7 +5218,31 @@
             return;
         }
 
-        const isMine = owner && owner.id === currentUser.id;
+        const isMine = Boolean(owner && owner.id === currentUser.id);
+        const isAdj = (neighborMap.get(node.key) || []).some(nk => (currentUser.territories || []).includes(nk));
+        const gatherControlsHtml = isMine ? `
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-300 mb-1">파견 성인 수</label>
+                    <input id="gatherAdults" type="number" min="0" max="${idle.adults}" value="${Math.min(2, idle.adults)}" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-300 mb-1">파견 청소년 수</label>
+                    <input id="gatherYouth" type="number" min="0" max="${idle.youth}" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
+                </div>
+            </div>
+            <button type="button" onclick="dispatchGatherers('${node.key}')" class="btn-emerald w-full py-2.5 rounded-xl text-xs font-extrabold text-white">채집 파견 시작 (3시간)</button>
+        ` : (!owner ? `
+            <div class="p-2.5 rounded-xl bg-amber-950/50 border border-amber-400/40 text-[11px] text-amber-200 leading-snug">
+                자신의 영토에 포함된 자원 채집지만 채집할 수 있습니다.${isAdj ? ' 아래 버튼으로 영토를 구매한 뒤 채집하세요.' : ' 내 영토와 인접한 칸만 구매할 수 있습니다.'}
+            </div>
+            <button type="button" ${isAdj ? '' : 'disabled'} onclick="buyLandTile('${node.key}', true)" class="btn-gold w-full py-2.5 rounded-xl text-xs font-extrabold text-slate-950 disabled:opacity-40">이 자원지 영토 구매 (${BUY_RESOURCE_LAND_COST}G)</button>
+        ` : `
+            <div class="p-2.5 rounded-xl bg-rose-950/50 border border-rose-400/40 text-[11px] text-rose-200 leading-snug">
+                ${escapeHtml(owner.tribeName || owner.id)}의 영토입니다. 자신의 영토에 포함된 자원 채집지만 채집할 수 있습니다.
+            </div>
+        `);
+
         openDetailModal(
             node.type,
             `${spec.name} (${spec.resName})`,
@@ -5172,21 +5251,13 @@
                 <div id="resTaskStatusWrap" class="space-y-2 empty:hidden">${buildResourceTaskStatusHtml(node.key)}</div>
                 <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-1.5">
                     <div class="flex justify-between text-xs"><span class="text-slate-300">남은 매장량</span><b id="resNodeRemainText" class="text-emerald-300">${node.amount} / ${node.maxAmount}</b></div>
-                    <div class="flex justify-between text-xs"><span class="text-slate-300">천막 대기 인원</span><b class="text-white">성인 ${idle.adults}명 · 청소년 ${idle.youth}명</b></div>
-                    <div class="text-[11px] text-slate-400">3시간 동안 채집하며 1개 이상 모일 때마다 수도로 실제 반입됩니다.</div>
+                    <div class="flex justify-between text-xs"><span class="text-slate-300">영토 소유</span><b class="${isMine ? 'text-emerald-300' : (owner ? 'text-rose-300' : 'text-amber-300')}">${isMine ? '내 영토' : (owner ? escapeHtml(owner.tribeName || owner.id) : '미소유')}</b></div>
+                    ${isMine ? `
+                        <div class="flex justify-between text-xs"><span class="text-slate-300">천막 대기 인원</span><b class="text-white">성인 ${idle.adults}명 · 청소년 ${idle.youth}명</b></div>
+                        <div class="text-[11px] text-slate-400">3시간 동안 채집하며 1개 이상 모일 때마다 수도로 실제 반입됩니다.</div>
+                    ` : ''}
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-300 mb-1">파견 성인 수</label>
-                        <input id="gatherAdults" type="number" min="0" max="${idle.adults}" value="${Math.min(2, idle.adults)}" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-300 mb-1">파견 청소년 수</label>
-                        <input id="gatherYouth" type="number" min="0" max="${idle.youth}" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">
-                    </div>
-                </div>
-                <button type="button" onclick="dispatchGatherers('${node.key}')" class="btn-emerald w-full py-2.5 rounded-xl text-xs font-extrabold text-white">채집 파견 시작 (3시간)</button>
-                ${!isMine ? `<button type="button" onclick="buyLandTile('${node.key}', true)" class="btn-gold w-full py-2.5 rounded-xl text-xs font-extrabold text-slate-950">이 자원지 영토 구매 (${BUY_RESOURCE_LAND_COST}G)</button>` : ''}
+                ${gatherControlsHtml}
             </div>`,
             { kind: 'resource', hexKey: node.key }
         );
@@ -5196,6 +5267,11 @@
         if (!currentUser?.capitalKey) return showToast('먼저 수도를 건설하세요.', 'warn');
         const node = worldState.resourceNodes[nodeKey];
         if (!node || node.amount <= 0) return showToast('자원이 이미 고갈되었습니다.', 'warn');
+        if (RESOURCE_SPECS[node.type]?.isSea) return showToast('바다 자원지는 어선으로만 채집할 수 있습니다.', 'warn');
+        const owner = getTileOwner(nodeKey);
+        if (!owner || owner.id !== currentUser.id) {
+            return showToast('자신의 영토에 포함된 자원 채집지만 채집할 수 있습니다.', 'warn');
+        }
         const adults = Math.max(0, parseInt(document.getElementById('gatherAdults')?.value || '0', 10));
         const youth = Math.max(0, parseInt(document.getElementById('gatherYouth')?.value || '0', 10));
         if (adults + youth <= 0) return showToast('최소 1명 이상 파견하세요.', 'warn');
@@ -6712,6 +6788,28 @@
                     } catch (e) {}
                 }
                 return { user: null };
+            },
+            checkSignupDuplicate: async (userId, tribeName) => {
+                if (!connected || !db) return { duplicateId: false, duplicateTribe: false };
+                const idKey = String(userId ?? '').trim().toLowerCase();
+                const tribeKey = String(tribeName ?? '').trim().replace(/\s+/g, '').toLowerCase();
+                let duplicateId = false;
+                let duplicateTribe = false;
+                for (const aid of LEGACY_APP_IDS) {
+                    try {
+                        const colRef = collection(db, 'artifacts', aid, 'public', 'data', 'users');
+                        const snap = await getDocs(colRef);
+                        snap.forEach(d => {
+                            const data = d.data() || {};
+                            const docIdKey = String(data.id ?? d.id ?? '').trim().toLowerCase();
+                            const docTribeKey = String(data.tribeName ?? '').trim().replace(/\s+/g, '').toLowerCase();
+                            if (idKey && docIdKey === idKey) duplicateId = true;
+                            if (tribeKey && docTribeKey === tribeKey) duplicateTribe = true;
+                        });
+                        if (duplicateId && duplicateTribe) break;
+                    } catch (e) {}
+                }
+                return { duplicateId, duplicateTribe };
             }
         };
 

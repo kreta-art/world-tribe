@@ -941,7 +941,8 @@
     const FISHING_DURATION_MIN = 60; // 어선 채집 1시간 후 자동 항구 귀환
     const BUY_EMPTY_LAND_COST = 30;
     const BUY_RESOURCE_LAND_COST = 60;
-    const DAILY_GOLD_REWARD = 100;
+    // 기존 일일 100G 보상을 1시간마다 10G 보상으로 변경
+    const HOURLY_GOLD_REWARD = 10;
     const WELCOME_GOLD_REWARD = 300;
     const SHIELD_COST_GOLD = 80;
     const SHIELD_DURATION_HOURS = 12;
@@ -1071,6 +1072,8 @@
         gatherTasks: [],
         simOffsetMs: 0,
         lastAgeTickMs: 0,
+        // 1시간 단위 골드 우편 보상 마지막 지급 시각
+        lastHourlyGoldMs: 0,
         lastDailyDate: '',
         lastWeeklyKey: ''
     };
@@ -1145,8 +1148,9 @@
     let activeDeliveryWalks = new Set();
 
     /* ============================================================================
-     * 5. 저장소 서비스 (메모리 + Firebase 실시간 동기화, localStorage 미사용)
+     * 5. Firebase 연동 · 월드 저장 · 스냅샷 수신
      * ============================================================================ */
+    // getWorldPayload: 클라우드 월드 저장 항목에 lastHourlyGoldMs 추가
     function getWorldPayload() {
         return {
             resourceNodes: worldState.resourceNodes || {},
@@ -1158,6 +1162,7 @@
             gatherTasks: worldState.gatherTasks || [],
             simOffsetMs: worldState.simOffsetMs || 0,
             lastAgeTickMs: worldState.lastAgeTickMs || 0,
+            lastHourlyGoldMs: worldState.lastHourlyGoldMs || 0,
             lastDailyDate: worldState.lastDailyDate || '',
             lastWeeklyKey: worldState.lastWeeklyKey || ''
         };
@@ -1291,7 +1296,7 @@
         updateHUD();
         refreshActiveModal();
     };
-
+    // window.onFirebaseWorldSnapshot: 클라우드에서 lastHourlyGoldMs 수신
     window.onFirebaseWorldSnapshot = function(data, meta) {
         if (meta?.fromCloud) cloudWorldLoaded = true;
         if (!data || typeof data !== 'object') return;
@@ -1311,6 +1316,7 @@
         if (Array.isArray(data.gatherTasks)) worldState.gatherTasks = data.gatherTasks;
         if (typeof data.simOffsetMs === 'number') worldState.simOffsetMs = data.simOffsetMs;
         if (typeof data.lastAgeTickMs === 'number') worldState.lastAgeTickMs = data.lastAgeTickMs;
+        if (typeof data.lastHourlyGoldMs === 'number') worldState.lastHourlyGoldMs = data.lastHourlyGoldMs;
         if (typeof data.lastDailyDate === 'string') worldState.lastDailyDate = data.lastDailyDate;
         if (typeof data.lastWeeklyKey === 'string') worldState.lastWeeklyKey = data.lastWeeklyKey;
 
@@ -3382,7 +3388,7 @@
         enterGame(found);
         showToast(`${found.tribeName}에 오신 것을 환영합니다!`, 'success', 'capital');
     }
-
+    // enterGame: 최초 접속 시 lastHourlyGoldMs 초기화
     function enterGame(user) {
         currentUser = normalizeUser(user);
         const cacheIdx = allUsersCache.findIndex(u => u && u.id === currentUser.id);
@@ -3397,7 +3403,7 @@
         if (!worldState.lastDailyDate) worldState.lastDailyDate = getGameDateKey();
         if (!worldState.lastWeeklyKey) worldState.lastWeeklyKey = getWeekKey();
         if (!worldState.lastAgeTickMs) worldState.lastAgeTickMs = getSimNowMs();
-
+        if (!worldState.lastHourlyGoldMs) worldState.lastHourlyGoldMs = getSimNowMs();
         if (currentUser.capitalFallenPending) {
             handleShowCapitalFallenNotice();
         } else if (!currentUser.capitalKey) {
@@ -4239,9 +4245,11 @@
         return changed;
     }
 
+    // processAgingAndDailyWeekly: 일일 100G 우편 발송을 제거하고 1시간마다 10G 우편 발송으로 대체 (날짜 변경 시 자원지 재생성은 유지)
     function processAgingAndDailyWeekly() {
         const nowMs = getSimNowMs();
         if (!worldState.lastAgeTickMs) worldState.lastAgeTickMs = nowMs;
+        if (!worldState.lastHourlyGoldMs) worldState.lastHourlyGoldMs = nowMs;
         if (!worldState.lastDailyDate) worldState.lastDailyDate = getGameDateKey(nowMs);
         if (!worldState.lastWeeklyKey) worldState.lastWeeklyKey = getWeekKey(nowMs);
 
@@ -4264,19 +4272,40 @@
                     const hasMale = b.members.some(m => m.stage === 'adult' && m.gender === 'male');
                     const hasFemale = b.members.some(m => m.stage === 'adult' && m.gender === 'female');
                     if (hasMale && hasFemale && b.members.length < TENT_MAX_MEMBERS) {
-                        const addCount = Math.min(daysPassed, TENT_MAX_MEMBERS - b.members.length);
-                        for (let k = 0; k < addCount; k++) {
-                            b.members.push({
-                                id: `vm_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
-                                stage: 'infant',
-                                gender: Math.random() < 0.5 ? 'male' : 'female',
-                                age: 1,
-                                status: 'idle'
-                            });
-                        }
+                        b.members.push({
+                            id: `vm_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+                            stage: 'infant',
+                            gender: Math.random() < 0.5 ? 'male' : 'female',
+                            age: 1,
+                            status: 'idle'
+                        });
                     }
                 }
                 persistUserById(u.id);
+            }
+            changed = true;
+        }
+
+        // 1시간마다 10골드 우편함 지급 (미접속 누적 시 최대 24시간분 합산 지급)
+        const elapsedGoldMs = nowMs - worldState.lastHourlyGoldMs;
+        if (elapsedGoldMs >= 3600000) {
+            const totalElapsedHours = Math.floor(elapsedGoldMs / 3600000);
+            const rewardHours = Math.min(24, totalElapsedHours);
+            const rewardGold = rewardHours * HOURLY_GOLD_REWARD;
+            worldState.lastHourlyGoldMs += totalElapsedHours * 3600000;
+            const mailTitle = rewardHours === 1
+                ? `1시간 지원 보상 (${HOURLY_GOLD_REWARD}G)`
+                : `${rewardHours}시간 지원 보상 (${rewardGold}G)`;
+            const mailBody = rewardHours === 1
+                ? `1시간이 지나 지원금 ${HOURLY_GOLD_REWARD} 골드가 도착했습니다! 아래 버튼을 눌러 수령하세요.`
+                : `${rewardHours}시간이 지나 시간당 ${HOURLY_GOLD_REWARD}G씩 총 ${rewardGold} 골드가 도착했습니다! 아래 버튼을 눌러 수령하세요.`;
+            for (const u of allUsersCache) {
+                if (!u.capitalKey) continue;
+                addMail(u, mailTitle, mailBody, { gold: rewardGold });
+                persistUserById(u.id);
+            }
+            if (currentUser && currentUser.capitalKey) {
+                showToast(`시간 지원 보상 ${rewardGold}G 우편이 도착했습니다!`, 'success', 'mail');
             }
             changed = true;
         }
@@ -4285,13 +4314,8 @@
         if (worldState.lastDailyDate !== todayKey) {
             worldState.lastDailyDate = todayKey;
             const respawned = respawnDepletedResources();
-            for (const u of allUsersCache) {
-                if (!u.capitalKey) continue;
-                addMail(u, `일일 접속 보상 (${DAILY_GOLD_REWARD}G)`, `새로운 하루(${todayKey})가 밝았습니다! 일일 지원금 100 골드를 수령하세요.`, { gold: DAILY_GOLD_REWARD });
-                persistUserById(u.id);
-            }
-            if (currentUser) {
-                showToast(`새 날 보상 우편 발송!${respawned > 0 ? ` (고갈 자원지 ${respawned}개 재생성)` : ''}`, 'success', 'mail');
+            if (currentUser && respawned > 0) {
+                showToast(`고갈 자원지 ${respawned}개가 재생성되었습니다!`, 'success', 'wood');
             }
             changed = true;
         }

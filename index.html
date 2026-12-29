@@ -2357,39 +2357,135 @@
         };
     }
 
-    // 수학적 광선-구체 교차로 O(N) 초고속 타일 피킹
-    function pickHexAtScreen(sx, sy) {
+    // 실제 타일 고도(heightOffset)·폴리곤 모양(육/오각형)·수축(shrink)을 반영한 정확한 광선-삼각형 교차 판정
+    function hitTileWithRay(ox, oy, oz, dx, dy, dz, useShrink) {
+        let bestTile = null;
+        let bestT = Infinity;
+
+        for (let i = 0; i < hexList.length; i++) {
+            const tile = hexList[i];
+            const c = tile.corners;
+            if (!c || c.length < 3) continue;
+
+            // 카메라를 등지는 뒷면 타일 제외
+            if (tile.dir.x * dx + tile.dir.y * dy + tile.dir.z * dz >= 0) continue;
+
+            const r = GLOBE_RADIUS + tile.heightOffset;
+            const v0x = tile.dir.x * r;
+            const v0y = tile.dir.y * r;
+            const v0z = tile.dir.z * r;
+
+            // 바운딩 구 고속 제외 (타일 최대 반지름 약 0.24보다 넉넉한 0.60 사용)
+            const px = v0x - ox;
+            const py = v0y - oy;
+            const pz = v0z - oz;
+            const proj = px * dx + py * dy + pz * dz;
+            if (proj <= 0 || (proj - 0.6) > bestT) continue;
+            const distSq = (px * px + py * py + pz * pz) - proj * proj;
+            if (distSq > 0.36) continue;
+
+            // 타일 외곽 정점 계산 (WebGL 수축 타일과 1:1 일치 또는 빈틈 보정용 비수축)
+            const shrink = useShrink ? (tile.isLand ? 0.968 : 0.975) : 1.0;
+            const n = c.length;
+            const sOx = ox - v0x;
+            const sOy = oy - v0y;
+            const sOz = oz - v0z;
+
+            const vx = [];
+            const vy = [];
+            const vz = [];
+            for (let j = 0; j < n; j++) {
+                const p = c[j];
+                if (useShrink) {
+                    const cx = tile.dir.x + (p.x - tile.dir.x) * shrink;
+                    const cy = tile.dir.y + (p.y - tile.dir.y) * shrink;
+                    const cz = tile.dir.z + (p.z - tile.dir.z) * shrink;
+                    const cl = Math.hypot(cx, cy, cz) || 1;
+                    vx.push((cx / cl) * r);
+                    vy.push((cy / cl) * r);
+                    vz.push((cz / cl) * r);
+                } else {
+                    vx.push(p.x * r);
+                    vy.push(p.y * r);
+                    vz.push(p.z * r);
+                }
+            }
+
+            // Möller-Trumbore 삼각형 교차 검사 (앞면 CCW 기준, 가장 가까운 t 채택)
+            for (let j = 0; j < n; j++) {
+                const next = (j + 1) % n;
+                const e1x = vx[j] - v0x, e1y = vy[j] - v0y, e1z = vz[j] - v0z;
+                const e2x = vx[next] - v0x, e2y = vy[next] - v0y, e2z = vz[next] - v0z;
+
+                const hx = dy * e2z - dz * e2y;
+                const hy = dz * e2x - dx * e2z;
+                const hz = dx * e2y - dy * e2x;
+                const a = e1x * hx + e1y * hy + e1z * hz;
+                if (a < 1e-7) continue;
+
+                const f = 1 / a;
+                const u = f * (sOx * hx + sOy * hy + sOz * hz);
+                if (u < -1e-5 || u > 1.00001) continue;
+
+                const qx = sOy * e1z - sOz * e1y;
+                const qy = sOz * e1x - sOx * e1z;
+                const qz = sOx * e1y - sOy * e1x;
+                const v = f * (dx * qx + dy * qy + dz * qz);
+                if (v < -1e-5 || u + v > 1.00001) continue;
+
+                const t = f * (e2x * qx + e2y * qy + e2z * qz);
+                if (t > 1e-5 && t < bestT) {
+                    bestT = t;
+                    bestTile = tile;
+                }
+            }
+        }
+        return bestTile ? bestTile.key : null;
+    }
+
+    // 실제 렌더링된 3D 고도·캔버스 좌표계·폴리곤 경계를 그대로 반영하는 정밀 타일 피킹
+    function pickHexAtScreen(clientX, clientY) {
+        const container = document.getElementById('globeContainer');
+        const rect = container ? container.getBoundingClientRect() : { left: 0, top: 0, width: viewW, height: viewH };
+        const w = rect.width || viewW || 1;
+        const h = rect.height || viewH || 1;
+        const ndcX = ((clientX - rect.left) / w) * 2 - 1;
+        const ndcY = 1 - ((clientY - rect.top) / h) * 2;
+
+        let ox, oy, oz, dx, dy, dz;
+        if (renderMode === 'webgl' && threeCamera && typeof THREE !== 'undefined') {
+            threeCamera.updateMatrixWorld(true);
+            const rc = new THREE.Raycaster();
+            rc.setFromCamera(new THREE.Vector2(ndcX, ndcY), threeCamera);
+            ox = rc.ray.origin.x;
+            oy = rc.ray.origin.y;
+            oz = rc.ray.origin.z;
+            const dl = Math.hypot(rc.ray.direction.x, rc.ray.direction.y, rc.ray.direction.z) || 1;
+            dx = rc.ray.direction.x / dl;
+            dy = rc.ray.direction.y / dl;
+            dz = rc.ray.direction.z / dl;
+
+            // WebGL 실제 수축 타일과 1:1 교차 검사 후 미세한 틈새 클릭 시 비수축 경계로 보완
+            return hitTileWithRay(ox, oy, oz, dx, dy, dz, true)
+                || hitTileWithRay(ox, oy, oz, dx, dy, dz, false);
+        }
+
         const { camDir, right, up } = getCamBasis();
         const tanHalf = Math.tan((FOV_DEG * Math.PI / 180) * 0.5);
-        const ndcX = (sx / viewW) * 2 - 1;
-        const ndcY = 1 - (sy / viewH) * 2;
-        const aspect = viewW / Math.max(1, viewH);
+        const aspect = w / Math.max(1, h);
 
         const rx = -camDir.x + right.x * ndcX * aspect * tanHalf + up.x * ndcY * tanHalf;
         const ry = -camDir.y + right.y * ndcX * aspect * tanHalf + up.y * ndcY * tanHalf;
         const rz = -camDir.z + right.z * ndcX * aspect * tanHalf + up.z * ndcY * tanHalf;
         const rl = Math.hypot(rx, ry, rz) || 1;
-        const dx = rx / rl, dy = ry / rl, dz = rz / rl;
+        dx = rx / rl;
+        dy = ry / rl;
+        dz = rz / rl;
+        ox = camDir.x * camDist;
+        oy = camDir.y * camDist;
+        oz = camDir.z * camDist;
 
-        const ox = camDir.x * camDist, oy = camDir.y * camDist, oz = camDir.z * camDist;
-        const b = ox * dx + oy * dy + oz * dz;
-        const c = (ox * ox + oy * oy + oz * oz) - GLOBE_RADIUS * GLOBE_RADIUS;
-        const disc = b * b - c;
-        if (disc < 0) return null;
-
-        const t = -b - Math.sqrt(disc);
-        if (t <= 0) return null;
-        const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
-        const hl = Math.hypot(hx, hy, hz) || 1;
-        const ux = hx / hl, uy = hy / hl, uz = hz / hl;
-
-        let bestTile = null, bestDot = -2;
-        for (let i = 0; i < hexList.length; i++) {
-            const tile = hexList[i];
-            const d = tile.dir.x * ux + tile.dir.y * uy + tile.dir.z * uz;
-            if (d > bestDot) { bestDot = d; bestTile = tile; }
-        }
-        return bestTile ? bestTile.key : null;
+        return hitTileWithRay(ox, oy, oz, dx, dy, dz, false);
     }
 
     function centerOnHex(hexKey, targetDist = null) {
@@ -6734,8 +6830,9 @@
     }
 
     function resizeCanvases() {
-        viewW = window.innerWidth || 1280;
-        viewH = window.innerHeight || 720;
+        const container = document.getElementById('globeContainer');
+        viewW = container?.clientWidth || window.innerWidth || 1280;
+        viewH = container?.clientHeight || window.innerHeight || 720;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
         const fb = document.getElementById('fallbackCanvas');

@@ -169,6 +169,10 @@
                     <span id="icoShop"></span>
                     <span class="hidden sm:inline">상점</span>
                 </button>
+                <button id="btnMiniGame" type="button" onclick="openMiniGameModal()" class="btn-slate px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-fuchsia-200 flex items-center gap-1" title="미니게임">
+                    <span id="icoMiniGame"></span>
+                    <span class="hidden sm:inline">미니게임</span>
+                </button>
                 <button id="btnLeaderboard" type="button" onclick="openLeaderboardModal()" class="btn-slate px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-sky-200 flex items-center gap-1" title="순위표">
                     <span id="icoRank"></span>
                     <span class="hidden sm:inline">순위표</span>
@@ -512,7 +516,11 @@
             fishing_boat: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M3 14h18l-3 5H6l-3-5z" fill="#d97706" stroke="#451a03" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 14V5l6 6h-6" fill="#fef3c7" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round"/><path d="M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/></svg>`,
             transport_ship: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M2 13h20l-3.5 5.5h-13L2 13z" fill="#7c2d12" stroke="#fde68a" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 13V4l7 4-7 2" fill="#f8fafc" stroke="#334155" stroke-width="1.3" stroke-linejoin="round"/><path d="M14 13V6l5 3-5 1.5" fill="#cbd5e1" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/><path d="M5 13v-2h14v2" fill="#b45309"/><path d="M2 20.5c2 1 4 1 6 0s4-1 6 0 4 1 6 0" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/></svg>`,
             fish: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M3 12c3-5 9-6 14-2l4-3v10l-4-3c-5 4-11 3-14-2z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="11" r="1.2" fill="#0f172a"/><path d="M11 9.5c1.5 1.5 1.5 3.5 0 5" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round"/></svg>`,
-            pearl: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M4 15c0-5 3.6-9 8-9s8 4 8 9l-2.5 3h-11L4 15z" fill="#f472b6" stroke="#831843" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="4" fill="#f5f3ff" stroke="#c084fc" stroke-width="1.3"/><circle cx="10.7" cy="12.2" r="1" fill="#ffffff"/></svg>`
+            pearl: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M4 15c0-5 3.6-9 8-9s8 4 8 9l-2.5 3h-11L4 15z" fill="#f472b6" stroke="#831843" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="4" fill="#f5f3ff" stroke="#c084fc" stroke-width="1.3"/><circle cx="10.7" cy="12.2" r="1" fill="#ffffff"/></svg>`,
+            minigame: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="4" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.4"/><circle cx="8.5" cy="8.5" r="1.6" fill="#fef08a"/><circle cx="15.5" cy="8.5" r="1.6" fill="#fef08a"/><circle cx="12" cy="12" r="1.6" fill="#ffffff"/><circle cx="8.5" cy="15.5" r="1.6" fill="#fef08a"/><circle cx="15.5" cy="15.5" r="1.6" fill="#fef08a"/></svg>`,
+            rps_scissors: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><circle cx="7" cy="17.5" r="3" fill="#fb7185" stroke="#ffe4e6" stroke-width="1.4"/><circle cx="17" cy="17.5" r="3" fill="#fb7185" stroke="#ffe4e6" stroke-width="1.4"/><path d="M9.1 15.3L18 4.5M14.9 15.3L6 4.5" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="11.7" r="1.3" fill="#facc15"/></svg>`,
+            rps_rock: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M5 13.5v-3a2 2 0 014 0V9a2 2 0 014 0V9.5a2 2 0 014 0v1a1.8 1.8 0 013 1.4v2.6c0 3.6-2.6 6.5-6.5 6.5H11c-3.5 0-6-2.4-6-6v-1.5z" fill="#fbbf24" stroke="#fef3c7" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 10v3.2M13 9.5v3.7M17 10.5v2.7M6 14.5h6.8a1.5 1.5 0 010 3H9.5" stroke="#78350f" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+            rps_paper: `<svg class="${cls}" viewBox="0 0 24 24" fill="none"><path d="M8.5 14.4L6.4 12.4a1.35 1.35 0 00-1.9 1.9l2.2 3.1c1 1.7 2.6 2.9 4.8 2.9h1.3c3.3 0 5.7-2.6 5.7-6.1V8a1.25 1.25 0 00-2.5 0v3.2V5.3a1.25 1.25 0 00-2.5 0v5.5V4.4a1.25 1.25 0 00-2.5 0v6.4V6.2a1.25 1.25 0 00-2.5 0v8.2z" fill="#fde68a" stroke="#78350f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
         };
         return svgs[key] || svgs.info;
     }
@@ -981,7 +989,7 @@
         iron_sword:   { id: 'iron_sword',   name: '철제칼',   slot: 'main',   iconKey: 'iron_sword',   atk: 35, hp: 0,   ranged: false, block: 0,    adults: 2, craftMin: 40, cost: { wood: 2, stone: 0, iron: 5 }, color: '#38bdf8', desc: '근접 무기 · 공격력 +35' },
         bow:          { id: 'bow',          name: '활',       slot: 'ranged', iconKey: 'bow',          atk: 25, hp: 0,   ranged: true,  block: 0,    adults: 1, craftMin: 30, cost: { wood: 5, stone: 0, iron: 1 }, color: '#facc15', desc: '원거리 무기 · 공격력 +25' },
         stone_shield: { id: 'stone_shield', name: '돌방패',   slot: 'shield', iconKey: 'stone_shield', atk: 0,  hp: 80,  ranged: false, block: 0.16, adults: 1, craftMin: 20, cost: { wood: 2, stone: 5, iron: 0 }, color: '#94a3b8', desc: '방패 · 체력 +80 · 막기 16%' },
-        iron_shield:  { id: 'iron_shield',  name: '철제방패', slot: 'shield', iconKey: 'iron_shield',  atk: 0,  hp: 180, ranged: false, block: 0.28, adults: 2, craftMin: 40, cost: { wood: 2, stone: 0, iron: 6 }, color: '#38bdf8', desc: '방패 · 체력 +180 · 막기 28%' }
+        iron_shield:  { id: 'iron_shield',  name: '철제방패', slot: 'shield', iconKey: 'iron_shield',  atk: 0,  hp: 150, ranged: false, block: 0.30, adults: 2, craftMin: 40, cost: { wood: 2, stone: 0, iron: 5 }, color: '#38bdf8', desc: '방패 · 체력 +150 · 막기 30%' }
     };
 
     const SHOP_BUY_RESOURCES = [
@@ -990,10 +998,19 @@
         { id: 'iron',  name: '철',   iconKey: 'iron',  icon: iconSvg('iron', 'w-6 h-6'),  price: 10, color: 'text-sky-300' }
     ];
 
+    // 가위바위보 미니게임 상수 (참가비 10G · 승리 시 30G 획득 · 패배 시 0G · 무승부 시 참가비 반환)
+    const RPS_ENTRY_COST = 10;
+    const RPS_WIN_REWARD = 30;
+    const RPS_CHOICES = [
+        { id: 'scissors', name: '가위', iconKey: 'rps_scissors', beats: 'paper' },
+        { id: 'rock',     name: '바위', iconKey: 'rps_rock',     beats: 'scissors' },
+        { id: 'paper',    name: '보',   iconKey: 'rps_paper',    beats: 'rock' }
+    ];
+
     const SHOP_SELL_RESOURCES = [
-        { id: 'wood',  name: '나무',   iconKey: 'wood',  icon: iconSvg('wood', 'w-6 h-6'),  unitAmount: 12, unitLabel: '개',   goldValue: 5,  color: 'text-emerald-300' },
-        { id: 'stone', name: '돌',     iconKey: 'stone', icon: iconSvg('stone', 'w-6 h-6'), unitAmount: 12, unitLabel: '개',   goldValue: 5,  color: 'text-slate-200' },
-        { id: 'iron',  name: '철',     iconKey: 'iron',  icon: iconSvg('iron', 'w-6 h-6'),  unitAmount: 7,  unitLabel: '개',   goldValue: 5,  color: 'text-sky-300' },
+        { id: 'wood',  name: '나무',   iconKey: 'wood',  icon: iconSvg('wood', 'w-6 h-6'),  unitAmount: 1,  unitLabel: '개',   goldValue: 1,  color: 'text-emerald-300' },
+        { id: 'stone', name: '돌',     iconKey: 'stone', icon: iconSvg('stone', 'w-6 h-6'), unitAmount: 1,  unitLabel: '개',   goldValue: 1,  color: 'text-slate-200' },
+        { id: 'iron',  name: '철',     iconKey: 'iron',  icon: iconSvg('iron', 'w-6 h-6'),  unitAmount: 1,  unitLabel: '개',   goldValue: 1,  color: 'text-sky-300' },
         { id: 'fish',  name: '물고기', iconKey: 'fish',  icon: iconSvg('fish', 'w-6 h-6'),  unitAmount: 1,  unitLabel: '마리', goldValue: 5,  color: 'text-cyan-300' },
         { id: 'pearl', name: '진주',   iconKey: 'pearl', icon: iconSvg('pearl', 'w-6 h-6'), unitAmount: 1,  unitLabel: '개',   goldValue: 10, color: 'text-fuchsia-300' }
     ];
@@ -3461,6 +3478,7 @@
         activeMode = 'normal';
         selectedHexKey = null;
         activeDeliveryWalks.clear();
+        rpsState = { phase: 'lobby', playerChoice: null, aiChoice: null, outcome: null };
         localUserRev = 0;
         savedUserRev = 0;
         localWorldRev = 0;
@@ -5145,6 +5163,8 @@
             openMailboxModal();
         } else if (c.kind === 'leaderboard') {
             openLeaderboardModal();
+        } else if (c.kind === 'minigame') {
+            openMiniGameModal(false);
         }
     }
 
@@ -6401,6 +6421,172 @@
         openDetailModal('rank', '세계 영토 순위표', `전체 부족 ${sorted.length}개`, `<div class="space-y-2">${rows || '<div class="text-xs text-slate-400 text-center py-4">등록된 부족이 없습니다.</div>'}</div>`, { kind: 'leaderboard' });
     }
 
+    /* ---------------- 미니게임 (가위바위보) ---------------- */
+    // 미니게임 UI 상태 (클라우드 스키마 변경 없이 메모리로만 관리, 선택 시 10G 차감)
+    let rpsState = { phase: 'lobby', playerChoice: null, aiChoice: null, outcome: null };
+
+    // 미니게임 모달 열기/갱신
+    function openMiniGameModal(reset = true) {
+        if (!currentUser) return;
+        if (reset) {
+            rpsState = { phase: 'lobby', playerChoice: null, aiChoice: null, outcome: null };
+        }
+        const gold = Math.floor(currentUser.resources.gold || 0);
+        const canAfford = gold >= RPS_ENTRY_COST;
+
+        let bodyHtml = '';
+        if (rpsState.phase === 'lobby') {
+            bodyHtml = `
+                <div class="space-y-3.5 text-center">
+                    <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-fuchsia-400/35 space-y-2">
+                        <div class="flex items-center justify-center gap-4 py-1">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center">${iconSvg('rps_scissors', 'w-7 h-7')}</div>
+                            <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center">${iconSvg('rps_rock', 'w-7 h-7')}</div>
+                            <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center">${iconSvg('rps_paper', 'w-7 h-7')}</div>
+                        </div>
+                        <div class="text-sm font-extrabold text-white">AI와 가위바위보 한 판 승부!</div>
+                        <div class="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                            <div class="p-2 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                                <div class="text-slate-400">참가비</div>
+                                <div class="font-extrabold text-amber-300 mt-0.5">${RPS_ENTRY_COST}G</div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-emerald-950/60 border border-emerald-400/40">
+                                <div class="text-emerald-200">승리 시</div>
+                                <div class="font-extrabold text-emerald-300 mt-0.5">+${RPS_WIN_REWARD}G</div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-rose-950/60 border border-rose-400/40">
+                                <div class="text-rose-200">패배 시</div>
+                                <div class="font-extrabold text-rose-300 mt-0.5">0G</div>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-snug">무승부 시 참가비 ${RPS_ENTRY_COST}G가 반환됩니다. 가위·바위·보를 선택하는 순간 ${RPS_ENTRY_COST}G가 차감됩니다.</p>
+                    </div>
+                    ${!canAfford ? `<div class="p-2.5 rounded-xl bg-rose-950/60 border border-rose-400/40 text-xs font-bold text-rose-200">골드가 부족합니다. (참가비 ${RPS_ENTRY_COST}G 필요)</div>` : ''}
+                    <button type="button" ${canAfford ? '' : 'disabled'} onclick="startRpsRound()" class="btn-gold w-full py-3 rounded-2xl text-sm font-extrabold text-slate-950 disabled:opacity-40">${RPS_ENTRY_COST}G 내고 가위바위보 시작</button>
+                </div>`;
+        } else if (rpsState.phase === 'choose') {
+            bodyHtml = `
+                <div class="space-y-3.5 text-center">
+                    <div class="p-2.5 rounded-xl bg-fuchsia-950/50 border border-fuchsia-400/40 text-xs font-bold text-fuchsia-100">
+                        가위 · 바위 · 보 중 하나를 선택하세요! (선택 시 ${RPS_ENTRY_COST}G 차감)
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        ${RPS_CHOICES.map(ch => `
+                            <button type="button" ${canAfford ? '' : 'disabled'} onclick="playRpsGame('${ch.id}')" class="btn-slate p-3.5 rounded-2xl flex flex-col items-center justify-center gap-2 border-slate-600/80 hover:border-amber-400/80 disabled:opacity-40">
+                                <div class="w-12 h-12 rounded-2xl bg-slate-900/90 border border-slate-700 flex items-center justify-center">${iconSvg(ch.iconKey, 'w-8 h-8')}</div>
+                                <span class="text-xs sm:text-sm font-extrabold text-white">${ch.name}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    ${!canAfford ? `<div class="p-2.5 rounded-xl bg-rose-950/60 border border-rose-400/40 text-xs font-bold text-rose-200">골드가 부족합니다. (참가비 ${RPS_ENTRY_COST}G 필요)</div>` : ''}
+                    <p class="text-[11px] text-slate-400">선택 즉시 AI도 가위·바위·보 중 하나를 무작위로 선택해 승부를 판정합니다.</p>
+                </div>`;
+        } else {
+            const pSpec = RPS_CHOICES.find(c => c.id === rpsState.playerChoice) || RPS_CHOICES[0];
+            const aSpec = RPS_CHOICES.find(c => c.id === rpsState.aiChoice) || RPS_CHOICES[0];
+            let bannerCls = 'bg-sky-950/70 border-sky-400/50 text-sky-200';
+            let bannerTitle = '무승부!';
+            let bannerDesc = `참가비 ${RPS_ENTRY_COST}G가 반환되었습니다 (골드 변동 없음)`;
+            if (rpsState.outcome === 'win') {
+                bannerCls = 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200';
+                bannerTitle = `승리! ${RPS_WIN_REWARD}G 획득!`;
+                bannerDesc = `참가비 ${RPS_ENTRY_COST}G 차감 → 보상 +${RPS_WIN_REWARD}G (순이익 +${RPS_WIN_REWARD - RPS_ENTRY_COST}G)`;
+            } else if (rpsState.outcome === 'lose') {
+                bannerCls = 'bg-rose-950/70 border-rose-400/60 text-rose-200';
+                bannerTitle = '패배! 보상 없음 (0G)';
+                bannerDesc = `참가비 ${RPS_ENTRY_COST}G 차감 → 획득 0G`;
+            }
+
+            bodyHtml = `
+                <div class="space-y-3.5 text-center">
+                    <div class="p-3 rounded-2xl border ${bannerCls}">
+                        <div class="text-base font-extrabold">${bannerTitle}</div>
+                        <div class="text-[11px] mt-0.5 opacity-95">${bannerDesc}</div>
+                    </div>
+                    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 rounded-2xl bg-slate-900/90 border border-slate-700/70">
+                        <div class="flex flex-col items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-amber-300">나</span>
+                            <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-amber-400/50 flex items-center justify-center">${iconSvg(pSpec.iconKey, 'w-9 h-9')}</div>
+                            <span class="text-xs font-extrabold text-white">${pSpec.name}</span>
+                        </div>
+                        <span class="text-sm font-extrabold text-slate-400">VS</span>
+                        <div class="flex flex-col items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-sky-300">AI</span>
+                            <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-sky-400/50 flex items-center justify-center">${iconSvg(aSpec.iconKey, 'w-9 h-9')}</div>
+                            <span class="text-xs font-extrabold text-white">${aSpec.name}</span>
+                        </div>
+                    </div>
+                    <div class="text-xs text-slate-300">현재 보유 골드: <b class="text-amber-300">${gold}G</b></div>
+                    ${!canAfford ? `<div class="p-2 rounded-xl bg-rose-950/60 border border-rose-400/40 text-[11px] font-bold text-rose-200">다시 도전하려면 ${RPS_ENTRY_COST}G가 필요합니다.</div>` : ''}
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="closeDetailModal()" class="btn-slate py-2.5 rounded-xl text-xs font-bold text-slate-200">닫기</button>
+                        <button type="button" ${canAfford ? '' : 'disabled'} onclick="startRpsRound()" class="btn-gold py-2.5 rounded-xl text-xs font-extrabold text-slate-950 disabled:opacity-40">다시 도전 (${RPS_ENTRY_COST}G)</button>
+                    </div>
+                </div>`;
+        }
+
+        openDetailModal('minigame', '미니게임 · 가위바위보', `보유 골드: ${gold}G`, bodyHtml, { kind: 'minigame' });
+    }
+
+    // 가위·바위·보 선택 화면 진입
+    function startRpsRound() {
+        if (!currentUser) return;
+        const gold = Math.floor(currentUser.resources.gold || 0);
+        if (gold < RPS_ENTRY_COST) {
+            return showToast(`골드가 부족합니다. (${RPS_ENTRY_COST}G 필요)`, 'warn', 'gold');
+        }
+        rpsState = { phase: 'choose', playerChoice: null, aiChoice: null, outcome: null };
+        openMiniGameModal(false);
+    }
+
+    // 가위·바위·보 선택 시 참가비 차감 · AI 무작위 선택 · 승부 판정 및 즉시 저장
+    function playRpsGame(playerChoice) {
+        try {
+            if (!currentUser || rpsState.phase !== 'choose') return;
+            const pSpec = RPS_CHOICES.find(c => c.id === playerChoice);
+            if (!pSpec) return;
+
+            const curGold = Math.floor(currentUser.resources.gold || 0);
+            if (curGold < RPS_ENTRY_COST) {
+                showToast(`골드가 부족합니다. (${RPS_ENTRY_COST}G 필요)`, 'warn', 'gold');
+                return openMiniGameModal(false);
+            }
+
+            // 참가비 10G 차감
+            currentUser.resources.gold = curGold - RPS_ENTRY_COST;
+
+            // AI 무작위 선택
+            const aiSpec = RPS_CHOICES[Math.floor(Math.random() * RPS_CHOICES.length)];
+            let outcome = 'lose';
+            if (pSpec.id === aiSpec.id) {
+                outcome = 'draw';
+                currentUser.resources.gold += RPS_ENTRY_COST;
+                showToast(`무승부! (나: ${pSpec.name} vs AI: ${aiSpec.name}) 참가비 ${RPS_ENTRY_COST}G 반환`, 'info', 'minigame');
+            } else if (pSpec.beats === aiSpec.id) {
+                outcome = 'win';
+                currentUser.resources.gold += RPS_WIN_REWARD;
+                showToast(`승리! (나: ${pSpec.name} vs AI: ${aiSpec.name}) +${RPS_WIN_REWARD}G 획득!`, 'success', 'gold');
+            } else {
+                outcome = 'lose';
+                showToast(`패배... (나: ${pSpec.name} vs AI: ${aiSpec.name}) 획득 골드 없음`, 'warn', 'minigame');
+            }
+
+            rpsState = {
+                phase: 'result',
+                playerChoice: pSpec.id,
+                aiChoice: aiSpec.id,
+                outcome
+            };
+
+            updateHUD();
+            persistState(true);
+            openMiniGameModal(false);
+        } catch (err) {
+            console.warn('가위바위보 미니게임 오류:', err);
+            showToast('미니게임 처리 중 오류가 발생했습니다.', 'error');
+        }
+    }
+
     function openChatModal() {
         chatModalOpen = true;
         unreadChatCount = 0;
@@ -6580,6 +6766,7 @@
             authHeroIcon: ['capital', 'w-9 h-9'],
             icoMail: ['mail', 'w-4 h-4'],
             icoShop: ['shop', 'w-4 h-4'],
+            icoMiniGame: ['minigame', 'w-4 h-4'],
             icoRank: ['rank', 'w-4 h-4'],
             icoChat: ['chat', 'w-4 h-4'],
             icoLogout: ['logout', 'w-4 h-4'],
